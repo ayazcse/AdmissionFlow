@@ -6,6 +6,8 @@ A domain-focused analytics and workflow prototype for admissions operations and 
 
 ## Product modules
 - Executive Overview: operational KPIs, stage distribution and attention queue.
+- Workflow Desk: create enquiries, update stages, set follow-up dates and record contact attempts.
+- Audit Trail: inspect and export actions performed in the demo workspace.
 - Admissions Funnel: stage counts, shares and loss-reason diagnostics.
 - Action Prioritisation: explainable rule-based score and next-action queue.
 - Counsellor Performance: workload, response-time and outcome diagnostics with fairness caveats.
