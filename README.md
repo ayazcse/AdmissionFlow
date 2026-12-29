@@ -1,44 +1,54 @@
-# AdmissionFlow
+# AdmissionFlow — Education Operations Decision Intelligence
 
-**Education Operations Intelligence System** — a practical prototype for managing student enquiries, follow-ups, counselling activity and query resolution.
+A domain-focused analytics and workflow prototype for admissions operations and student support. It combines an enquiry funnel, transparent follow-up triage, counsellor workload diagnostics, support-case SLA analysis, cohort/channel analysis and data-quality controls.
 
-> Independent portfolio project. Not affiliated with, endorsed by, or built for ALLEN or any other institution. Demo records are synthetic and do not represent a real institution or its performance.
+> Independent portfolio project. Not affiliated with, endorsed by, or built for ALLEN or any coaching institution. All bundled records are synthetic and do not describe any real institution.
 
-## Modules
-- **Overview:** operational snapshot and funnel indicators.
-- **Enquiry CRM:** capture, search and update prospective student enquiries.
-- **Follow-up Desk:** track next actions and overdue follow-ups.
-- **Counselling:** record counselling outcomes and next steps.
-- **Query Resolution:** log student/parent questions and resolution status.
-- **Insights & Export:** review trends and download CSV data.
-- **Audit Trail:** see recent changes made in the current local database.
+## Product modules
+- Executive Overview: operational KPIs, stage distribution and attention queue.
+- Admissions Funnel: stage counts, shares and loss-reason diagnostics.
+- Action Prioritisation: explainable rule-based score and next-action queue.
+- Counsellor Performance: workload, response-time and outcome diagnostics with fairness caveats.
+- Student Support SLA: query ageing, resolution duration and category distribution.
+- Cohort & Channel Analysis: monthly cohorts and descriptive acquisition-source outcomes.
+- Data Quality & Export: validation checks, data dictionary and CSV exports.
+- Pilot Measurement: baseline metrics and stakeholder validation checklist.
+
+## Technical design
+Python + Streamlit, SQLite, Pandas, Plotly; modular analytics and scoring logic; pytest unit tests.
 
 ## Run locally
+    python -m venv .venv
+    # Windows: .venv\Scripts\activate
+    # macOS/Linux: source .venv/bin/activate
+    pip install -r requirements.txt
+    streamlit run app.py
 
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-streamlit run app.py
-```
+Run tests with: pytest -q
 
-The app creates a local SQLite database at `data/admissionflow.db` and seeds it with clearly labelled synthetic demo records on first launch. Keep this database private; do not commit real student or parent data.
+The demo database is generated deterministically from a fixed random seed at first launch. The app does not collect or transmit user data.
 
-## Deployment
+## Decision logic and responsible use
+The action score is a transparent heuristic based on overdue follow-ups, response delay, missing response and contact history. It is not a machine-learning model, conversion probability or student-worth score. Counsellor metrics are descriptive and must not be used for individual performance decisions without context such as shift, lead mix, branch and leave.
 
-The included `render.yaml` is a starter deployment blueprint. For a real pilot, configure persistent storage for the SQLite database or migrate to a managed database before relying on data across restarts. A free/ephemeral filesystem is not suitable for durable records.
+## Metric definitions
+- Observed conversion = synthetic records marked enrolled / all synthetic enquiry records.
+- Follow-up overdue = open-stage records whose next-follow-up date is before today.
+- First-response time = recorded minutes from enquiry creation to first response.
+- Query ageing = elapsed time since creation for unresolved cases.
+- Query resolution duration = elapsed time from creation to resolution for resolved cases.
 
-## Important limitations
+These are illustrative definitions. An actual organisation must approve operational definitions, cohort maturity rules and SLA thresholds.
 
-This is a single-user prototype, not a production student information system. It does not yet provide authentication, role-based permissions, encryption/key management, institution integrations, automated email/SMS/WhatsApp, backups, or a security/compliance review. Do not enter real personal, academic, payment, or other sensitive information.
+## Production gap
+This is a portfolio prototype, not production-ready software. Before any real pilot it needs authentication, role-based access control, secure managed database, encryption, audit controls, backups, retention policies, privacy/legal review, monitoring, accessibility review and approved integrations. Do not enter real student/parent information.
 
-## Validate before proposing a pilot
+## Evidence-led pilot plan
+1. Interview authorised staff and participants with consent.
+2. Map current-state workflows and identify a validated bottleneck.
+3. Agree baseline definitions and a small pilot scope.
+4. Run with synthetic or institution-approved data.
+5. Compare before/after measures and document confounders.
+6. Publish findings, limitations and next steps honestly.
 
-1. Speak with students/parents and staff only with their consent.
-2. Map the current enquiry-to-enrolment and query-resolution workflows.
-3. Identify a measurable baseline (response time, missed follow-ups, unresolved queries).
-4. Run a small, approved test using synthetic or properly authorised data.
-5. Compare outcomes and document limitations honestly.
-
-No institution-specific workflow problem is assumed to exist until validated with its people and evidence.
+No institution-specific problem or business impact is assumed without evidence.
