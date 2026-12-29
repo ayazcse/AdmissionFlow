@@ -18,7 +18,7 @@ def build_funnel(leads):
     counts=leads.stage.value_counts().reindex(order,fill_value=0)
     out=pd.DataFrame({"stage":order,"count":counts.values})
     out["share_of_enquiries"]=out["count"]/max(len(leads),1)
-    out["stage_conversion_from_previous"]=out["count"]/out["count"].shift(1).replace(0,pd.NA)
+    previous=out["count"].shift(1)\n    out["stage_conversion_from_previous"]=out["count"].div(previous.where(previous.ne(0)))
     return out.fillna(0)
 
 def counsellor_scorecard(leads):
