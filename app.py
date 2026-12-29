@@ -77,7 +77,7 @@ if page=="Executive Overview":
 elif page=="Workflow Desk":
     st.subheader("Admissions operations workspace")
     st.caption("Create and update demo enquiries. Changes are recorded in the activity trail.")
-    tab1,tab2=st.tabs(["Register enquiry","Update enquiry","Support case desk"])
+    tab1,tab2,tab3=st.tabs(["Register enquiry","Update enquiry","Support case desk"])
     with tab1:
         with st.form("register_enquiry"):
             ref=st.text_input("Pseudonymous student reference")
