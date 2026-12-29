@@ -45,6 +45,10 @@ These are illustrative definitions. An actual organisation must approve operatio
 ## Production gap
 This is a portfolio prototype, not production-ready software. Before any real pilot it needs authentication, role-based access control, secure managed database, encryption, audit controls, backups, retention policies, privacy/legal review, monitoring, accessibility review and approved integrations. Do not enter real student/parent information.
 
+## Business case study
+
+See [`docs/EDUCATION_OPERATIONS_CASE_STUDY.md`](docs/EDUCATION_OPERATIONS_CASE_STUDY.md) for the problem hypotheses, evidence requirements, analytical approach, metric definitions, discovery protocol and interview-ready project summary. It is explicitly an independent case study; no internal ALLEN data or institution-specific performance claims are made.
+
 ## Evidence-led pilot plan
 1. Interview authorised staff and participants with consent.
 2. Map current-state workflows and identify a validated bottleneck.
