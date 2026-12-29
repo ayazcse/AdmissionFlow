@@ -31,6 +31,7 @@ def init_db():
     with connect() as con:
         con.execute("""CREATE TABLE IF NOT EXISTS enquiries(id INTEGER PRIMARY KEY,student_ref TEXT,created_at TEXT,course TEXT,branch TEXT,source TEXT,counsellor TEXT,stage TEXT,first_response_mins INTEGER,touchpoints INTEGER,next_followup TEXT,enrolled INTEGER,lost_reason TEXT)""")
         con.execute("""CREATE TABLE IF NOT EXISTS support_queries(id INTEGER PRIMARY KEY,student_ref TEXT,category TEXT,priority TEXT,created_at TEXT,resolved_at TEXT,status TEXT,assigned_team TEXT)""")
+        con.execute("CREATE TABLE IF NOT EXISTS activity_events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_time TEXT NOT NULL,entity_type TEXT NOT NULL,entity_ref TEXT NOT NULL,action TEXT NOT NULL,details TEXT NOT NULL,actor TEXT NOT NULL DEFAULT \"Demo Operator\")")
         if con.execute("SELECT COUNT(*) FROM enquiries").fetchone()[0]==0:
             from src.demo_data import make_demo_data
             leads,queries=make_demo_data()
@@ -38,6 +39,10 @@ def init_db():
             queries.to_sql("support_queries",con,index=False,if_exists="append")
 def read_table(name):
     with connect() as con: return pd.read_sql_query("SELECT * FROM "+name,con)
+def log_event(entity_type,entity_ref,action,details):
+    with connect() as con:
+        con.execute("INSERT INTO activity_events(event_time,entity_type,entity_ref,action,details) VALUES(?,?,?,?,?)",(pd.Timestamp.now().isoformat(timespec="seconds"),entity_type,str(entity_ref),action,details))
+
 def metric(label,value,help_text):
     st.markdown(f'<div class="kpi"><div class="kpi-label">{label}</div><div class="kpi-value">{value}</div><div class="kpi-help">{help_text}</div></div>',unsafe_allow_html=True)
 
@@ -50,7 +55,7 @@ queries["resolved_at"]=pd.to_datetime(queries.resolved_at,errors="coerce")
 ranked=prioritise_enquiries(leads)
 with st.sidebar:
     st.markdown("## ◈ AdmissionFlow"); st.caption("EDUCATION OPERATIONS INTELLIGENCE")
-    page=st.radio("WORKSPACE",["Executive Overview","Admissions Funnel","Action Prioritisation","Counsellor Performance","Student Support SLA","Cohort & Channel Analysis","Data Quality & Export","Pilot Measurement"])
+    page=st.radio("WORKSPACE",["Executive Overview","Workflow Desk","Admissions Funnel","Action Prioritisation","Counsellor Performance","Student Support SLA","Cohort & Channel Analysis","Data Quality & Export","Audit Trail","Pilot Measurement"])
     st.divider(); st.caption("DEMO MODE"); st.warning("All records are synthetic. No real student data."); st.caption("Independent portfolio project • v2.0")
 st.markdown('<div class="hero"><h1>AdmissionFlow</h1><p>From enquiry records to operational decisions — admissions, follow-ups and student support in one intelligence workspace.</p></div>',unsafe_allow_html=True)
 st.caption("Decision-support prototype · Synthetic demonstration dataset · Not affiliated with any institution")
@@ -69,6 +74,42 @@ if page=="Executive Overview":
         st.info("Prioritisation is transparent rule-based triage, not an ML prediction.")
     st.subheader("What needs attention now")
     st.dataframe(ranked[ranked.priority_band.isin(["High","Medium"])][["student_ref","course","branch","stage","counsellor","next_followup","priority_score","priority_band","priority_reason"]].head(15),use_container_width=True,hide_index=True)
+elif page=="Workflow Desk":
+    st.subheader("Admissions operations workspace")
+    st.caption("Create and update demo enquiries. Changes are recorded in the activity trail.")
+    tab1,tab2=st.tabs(["Register enquiry","Update enquiry"])
+    with tab1:
+        with st.form("register_enquiry"):
+            ref=st.text_input("Pseudonymous student reference")
+            course=st.selectbox("Course",["JEE Classroom","NEET Classroom","JEE Online","NEET Online","Foundation"])
+            branch=st.selectbox("Branch",["Kota","Delhi","Patna","Jaipur","Lucknow"])
+            source=st.selectbox("Source",["Website","Walk-in","Referral","Social Media","Call","School Event"])
+            counsellor=st.selectbox("Counsellor",["Counsellor A","Counsellor B","Counsellor C","Counsellor D","Counsellor E"])
+            followup=st.date_input("Next follow-up",value=pd.Timestamp.now().date()+pd.Timedelta(days=1))
+            submit=st.form_submit_button("Create enquiry",type="primary")
+            if submit:
+                ref=ref.strip().upper()
+                if not ref or ref in set(leads.student_ref.astype(str)): st.error("Enter a unique pseudonymous reference.")
+                else:
+                    with connect() as con:
+                        con.execute("INSERT INTO enquiries(student_ref,created_at,course,branch,source,counsellor,stage,first_response_mins,touchpoints,next_followup,enrolled,lost_reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(ref,pd.Timestamp.now().date().isoformat(),course,branch,source,counsellor,"New",None,0,followup.isoformat(),0,None))
+                    log_event("Enquiry",ref,"Created",f"Course={course}; branch={branch}; source={source}")
+                    st.success("Enquiry created. Reload the page to refresh metrics.")
+    with tab2:
+        open_leads=leads[~leads.stage.isin(["Enrolled","Lost"])]
+        if not open_leads.empty:
+            ref=st.selectbox("Select enquiry to update",open_leads.student_ref.tolist())
+            row=open_leads[open_leads.student_ref==ref].iloc[0]
+            with st.form("update_enquiry"):
+                stage=st.selectbox("Stage",["New","Contacted","Counselling","Enrolled","Lost"],index=["New","Contacted","Counselling","Enrolled","Lost"].index(row.stage))
+                due=st.date_input("Next follow-up",value=pd.to_datetime(row.next_followup).date() if pd.notna(row.next_followup) else pd.Timestamp.now().date())
+                touches=st.number_input("Contact attempts",min_value=0,value=int(row.touchpoints))
+                save=st.form_submit_button("Save update",type="primary")
+                if save:
+                    with connect() as con:
+                        con.execute("UPDATE enquiries SET stage=?,next_followup=?,touchpoints=?,enrolled=? WHERE student_ref=?",(stage,due.isoformat(),int(touches),1 if stage=="Enrolled" else 0,ref))
+                    log_event("Enquiry",ref,"Updated",f"Stage={stage}; contact attempts={touches}")
+                    st.success("Enquiry updated and event recorded.")
 elif page=="Admissions Funnel":
     st.subheader("Admissions funnel diagnostics"); st.caption("Stage counts and rates from the synthetic event snapshot.")
     funnel=build_funnel(leads); a,b=st.columns(2)
@@ -114,6 +155,13 @@ elif page=="Data Quality & Export":
     st.dataframe(pd.DataFrame([("student_ref","Pseudonymous synthetic identifier","String"),("created_at","Date enquiry entered system","Datetime"),("first_response_mins","Minutes to first response","Integer"),("touchpoints","Recorded contact attempts","Integer"),("stage","Current admissions stage","Category"),("next_followup","Next planned follow-up","Datetime"),("enrolled","Synthetic enrolled outcome","Boolean")],columns=["Field","Definition","Type"]),use_container_width=True,hide_index=True)
     for label,df,filename in [("enquiries",leads,"admissionflow_enquiries.csv"),("support queries",queries,"admissionflow_queries.csv"),("quality report",quality,"admissionflow_quality_report.csv")]:
         st.download_button("Download "+label,df.to_csv(index=False).encode(),filename,"text/csv")
+elif page=="Audit Trail":
+    st.subheader("Operational activity trail")
+    events=read_table("activity_events")
+    if events.empty: st.info("No actions recorded yet.")
+    else:
+        st.dataframe(events.sort_values("event_time",ascending=False),use_container_width=True,hide_index=True)
+        st.download_button("Export activity log",events.to_csv(index=False).encode(),"activity_log.csv","text/csv")
 else:
     st.subheader("Pilot measurement framework")
     st.write("A credible industry project needs a baseline, an agreed intervention and a measured comparison. This page defines a measurement plan; it does not claim a pilot has happened.")
