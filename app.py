@@ -77,7 +77,7 @@ if page=="Executive Overview":
 elif page=="Workflow Desk":
     st.subheader("Admissions operations workspace")
     st.caption("Create and update demo enquiries. Changes are recorded in the activity trail.")
-    tab1,tab2=st.tabs(["Register enquiry","Update enquiry"])
+    tab1,tab2=st.tabs(["Register enquiry","Update enquiry","Support case desk"])
     with tab1:
         with st.form("register_enquiry"):
             ref=st.text_input("Pseudonymous student reference")
@@ -110,6 +110,41 @@ elif page=="Workflow Desk":
                         con.execute("UPDATE enquiries SET stage=?,next_followup=?,touchpoints=?,enrolled=? WHERE student_ref=?",(stage,due.isoformat(),int(touches),1 if stage=="Enrolled" else 0,ref))
                     log_event("Enquiry",ref,"Updated",f"Stage={stage}; contact attempts={touches}")
                     st.success("Enquiry updated and event recorded.")
+    with tab3:
+        st.markdown("#### Create support case")
+        with st.form("create_support_case",clear_on_submit=True):
+            student=st.text_input("Pseudonymous student reference",key="support_student")
+            category=st.selectbox("Issue category",["Academic","Fee / Payment","Batch / Schedule","Study Material","Technical"],key="support_category")
+            priority=st.selectbox("Priority",["Low","Medium","High","Urgent"],key="support_priority")
+            team=st.selectbox("Assigned team",["Academic Desk","Admissions","Student Support","Accounts"],key="support_team")
+            create=st.form_submit_button("Create support case",type="primary")
+            if create:
+                student=student.strip().upper()
+                if not student: st.error("A pseudonymous student reference is required.")
+                else:
+                    with connect() as con:
+                        cur=con.execute("INSERT INTO support_queries(student_ref,category,priority,created_at,resolved_at,status,assigned_team) VALUES(?,?,?,?,?,?,?)",(student,category,priority,pd.Timestamp.now().isoformat(timespec="seconds"),None,"Open",team))
+                        case_id=cur.lastrowid
+                    log_event("Support case",case_id,"Created",f"Student={student}; category={category}; priority={priority}; team={team}")
+                    st.success(f"Support case #{case_id} created.")
+        st.markdown("#### Update existing case")
+        open_cases=queries[queries.status!="Resolved"]
+        if open_cases.empty: st.info("No open support cases.")
+        else:
+            case_ids=open_cases.id.astype(int).tolist()
+            case_id=st.selectbox("Select open case",case_ids,format_func=lambda x:f"#{x} · {open_cases.loc[open_cases.id==x,'category'].iloc[0]} · {open_cases.loc[open_cases.id==x,'student_ref'].iloc[0]}")
+            case=open_cases[open_cases.id==case_id].iloc[0]
+            with st.form("update_support_case"):
+                new_status=st.selectbox("Status",["Open","In Progress","Resolved"],index=["Open","In Progress","Resolved"].index(case.status))
+                teams=["Academic Desk","Admissions","Student Support","Accounts"]
+                new_team=st.selectbox("Assigned team",teams,index=teams.index(case.assigned_team))
+                update_case=st.form_submit_button("Save case update",type="primary")
+                if update_case:
+                    resolved_at=pd.Timestamp.now().isoformat(timespec="seconds") if new_status=="Resolved" else None
+                    with connect() as con:
+                        con.execute("UPDATE support_queries SET status=?,assigned_team=?,resolved_at=? WHERE id=?",(new_status,new_team,resolved_at,int(case_id)))
+                    log_event("Support case",case_id,"Updated",f"Status={new_status}; team={new_team}")
+                    st.success("Support case updated and recorded in the activity trail.")
 elif page=="Admissions Funnel":
     st.subheader("Admissions funnel diagnostics"); st.caption("Stage counts and rates from the synthetic event snapshot.")
     funnel=build_funnel(leads); a,b=st.columns(2)
